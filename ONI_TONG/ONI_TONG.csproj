@@ -47,6 +47,7 @@
     <!-- mod 描述文件：随 dll 一起输出，输出目录即为可直接测试/发布的 mod 文件夹 -->
     <None Include="mod.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="mod_info.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="preview.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- 贴图/kanim：随 dll 一起输出（与老创意工坊包结构一致） -->
     <Content Include="anim\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

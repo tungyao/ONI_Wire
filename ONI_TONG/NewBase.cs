@@ -100,7 +100,7 @@ namespace ONI_TONG
             string lang = Localization.GetCurrentLanguageCode();
             var t = ModStrings.Get(lang);
             AddBuildingStrings(SuperHighWattageWireConfig.Id, t.Name, t.Desc, t.Effect);
-            ModUtil.AddBuildingToPlanScreen("Power", SuperHighWattageWireConfig.Id);
+            ModUtil.AddBuildingToPlanScreen("Power", SuperHighWattageWireConfig.Id, "wires");
         }
 
         static void AddBuildingStrings(string buildingId, string name, string description, string effect)
