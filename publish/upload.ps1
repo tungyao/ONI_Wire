@@ -5,7 +5,9 @@
 
 param(
     [Parameter(Mandatory = $true)]
-    [string]$SteamUser
+    [string]$SteamUser,
+    # New-item mode by default; pass -UpdateOld to update item 1963992940
+    [switch]$UpdateOld = $false
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +44,10 @@ $VdfLines = @(
 '	"changenote"		"v2.0.0: revived for U60 (netstandard2.1 + Harmony 2.4.2), multilingual EN/ZH/JA/KO/RU, insulated-wire support, min build 764961."'
 '}'
 )
+if (-not $UpdateOld) {
+    # 閸欐垶鏌婇悧鈺佹惂閿涙艾骞撻幒?publishedfileid閿涘team 娴兼艾鍨庨柊宥嗘煀 ID
+    $VdfLines = $VdfLines | Where-Object { $_ -notmatch 'publishedfileid' }
+}
 $VdfText = ($VdfLines -join "`r`n").Replace('__CONTENT__', $ContentDir).Replace('__PREVIEW__', (Join-Path $ContentDir 'preview.png'))
 [System.IO.File]::WriteAllText($VdfPath, $VdfText, (New-Object System.Text.UTF8Encoding $false))
 Write-Host "VDF written: $VdfPath"
