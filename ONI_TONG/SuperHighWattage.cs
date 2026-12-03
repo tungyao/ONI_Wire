@@ -6,8 +6,6 @@ namespace ONI_TONG
     public class SuperHighWattageWireConfig : BaseWireConfig
     {
         public const string Id = "SuperHighWattageWire";
-        public const string DisplayName = "Super High Wattage Wire";
-        public const string Description = "Golden Legend";
 
         public override BuildingDef CreateBuildingDef()
         {

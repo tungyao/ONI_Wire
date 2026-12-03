@@ -91,16 +91,15 @@ namespace ONI_TONG
         }
     }
 
-    // 新增超级高压线：注册建筑字符串 + 进电力规划屏
+    // 新增超级高压线：按当前游戏语言注册建筑字符串 + 进电力规划屏
     [HarmonyPatch(typeof(GeneratedBuildings), nameof(GeneratedBuildings.LoadGeneratedBuildings))]
     internal class SuperWire
     {
         static void Prefix()
         {
-            AddBuildingStrings(SuperHighWattageWireConfig.Id,
-                SuperHighWattageWireConfig.DisplayName,
-                SuperHighWattageWireConfig.Description,
-                SuperHighWattageWireConfig.Description);
+            string lang = Localization.GetCurrentLanguageCode();
+            var t = ModStrings.Get(lang);
+            AddBuildingStrings(SuperHighWattageWireConfig.Id, t.Name, t.Desc, t.Effect);
             ModUtil.AddBuildingToPlanScreen("Power", SuperHighWattageWireConfig.Id);
         }
 
