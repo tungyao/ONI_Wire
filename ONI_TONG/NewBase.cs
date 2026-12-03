@@ -1,20 +1,20 @@
 ﻿using System;
 using System.Collections.Generic;
 using Database;
-using Harmony;
+using HarmonyLib;
 using STRINGS;
 using UnityEngine;
 
 namespace ONI_TONG
 {
-    // 将电线的最大电压增大10倍     // 修改电线输出功率
-    [HarmonyPatch(typeof(BaseWireConfig))]
-    [HarmonyPatch("DoPostConfigureComplete", new Type[] {typeof(Wire.WattageRating), typeof(GameObject)})]
+    // 原版电线：统一刷新 MaxWattageRating 并补上 Effect 描述
+    // （BaseWireConfig.DoPostConfigureComplete 在新版是 protected 普通方法，Harmony 照样可 patch）
+    [HarmonyPatch(typeof(BaseWireConfig), nameof(BaseWireConfig.DoPostConfigureComplete),
+        new Type[] { typeof(Wire.WattageRating), typeof(GameObject) })]
     internal class EnumWire
     {
         static void Postfix(BaseWireConfig __instance, Wire.WattageRating rating, GameObject go)
         {
-            Wire component = go.GetComponent<Wire>();
             switch (rating)
             {
                 case Wire.WattageRating.Max500:
@@ -27,18 +27,22 @@ namespace ONI_TONG
                     break;
                 case Wire.WattageRating.Max50000:
                     break;
+                case Wire.WattageRating.Max4000:
+                    // U59 新增的绝缘导线（4kW），保持原值
+                    break;
                 default:
                     rating = Wire.WattageRating.Max50000;
                     break;
             }
 
+            Wire component = go.GetComponent<Wire>();
             component.MaxWattageRating = rating;
             float maxWattageAsFloat = Wire.GetMaxWattageAsFloat(rating);
             Descriptor item = default(Descriptor);
             item.SetupDescriptor(
                 string.Format(UI.BUILDINGEFFECTS.MAX_WATTAGE,
                     GameUtil.GetFormattedWattage(maxWattageAsFloat, GameUtil.WattageFormatterUnit.Automatic)),
-                string.Format(UI.BUILDINGEFFECTS.TOOLTIPS.MAX_WATTAGE, new object[0]),
+                string.Format(UI.BUILDINGEFFECTS.TOOLTIPS.MAX_WATTAGE),
                 Descriptor.DescriptorType.Effect);
             Building component2 = go.GetComponent<Building>();
             BuildingDef def = component2.Def;
@@ -51,7 +55,8 @@ namespace ONI_TONG
         }
     }
 
-    [HarmonyPatch(typeof(Wire), "GetMaxWattageAsFloat", new Type[] {typeof(Wire.WattageRating)})]
+    [HarmonyPatch(typeof(Wire), nameof(Wire.GetMaxWattageAsFloat),
+        new Type[] { typeof(Wire.WattageRating) })]
     internal class SuperToilet
     {
         static void Postfix(ref float __result, Wire.WattageRating rating)
@@ -65,6 +70,7 @@ namespace ONI_TONG
                     __result = 1000f;
                     break;
                 case Wire.WattageRating.Max2000:
+                    // 原 mod 行为：普通电线 2kW -> 20kW
                     __result = 20000f;
                     break;
                 case Wire.WattageRating.Max20000:
@@ -73,22 +79,29 @@ namespace ONI_TONG
                 case Wire.WattageRating.Max50000:
                     __result = 100000f;
                     break;
+                case Wire.WattageRating.Max4000:
+                    // 绝缘导线保持 4kW，否则会掉进 default 被抬到 100kW
+                    __result = 4000f;
+                    break;
                 default:
+                    // NumRatings 及以后新增的档位：超级高压线 100kW
                     __result = 100000f;
                     break;
             }
         }
     }
 
-    // 新增超级高压线
-    [HarmonyPatch(typeof(GeneratedBuildings), "LoadGeneratedBuildings")]
+    // 新增超级高压线：注册建筑字符串 + 进电力规划屏
+    [HarmonyPatch(typeof(GeneratedBuildings), nameof(GeneratedBuildings.LoadGeneratedBuildings))]
     internal class SuperWire
     {
         static void Prefix()
         {
-            AddBuildingStrings("SuperHighWattageWire", "Super High Wattage Wire",
-                "that's cool",
-                "Golden Legend ");
+            AddBuildingStrings(SuperHighWattageWireConfig.Id,
+                SuperHighWattageWireConfig.DisplayName,
+                SuperHighWattageWireConfig.Description,
+                SuperHighWattageWireConfig.Description);
+            ModUtil.AddBuildingToPlanScreen("Power", SuperHighWattageWireConfig.Id);
         }
 
         static void AddBuildingStrings(string buildingId, string name, string description, string effect)
@@ -103,44 +116,25 @@ namespace ONI_TONG
                 "STRINGS.BUILDINGS.PREFABS." + buildingId.ToUpperInvariant() + ".DESC",
                 description
             });
-            ModUtil.AddBuildingToPlanScreen("Power", "SuperHighWattageWire");
-        }
-
-        static void AddBuildingToPlanScreen(HashedString category, string buildingId, string addAfterBuildingId = null)
-        {
-            int num = TUNING.BUILDINGS.PLANORDER.FindIndex((PlanScreen.PlanInfo x) => x.category == category);
-            if (num == -1)
+            Strings.Add(new string[]
             {
-                return;
-            }
-
-            IList<string> list = TUNING.BUILDINGS.PLANORDER[num].data as IList<string>;
-            if (list == null)
-            {
-                Debug.Log("Could not add " + buildingId + " to the building menu.");
-                return;
-            }
-
-            int num2 = list.IndexOf(addAfterBuildingId);
-            if (num2 != -1)
-            {
-                list.Insert(num2 + 1, buildingId);
-                return;
-            }
-
-            list.Add(buildingId);
+                "STRINGS.BUILDINGS.PREFABS." + buildingId.ToUpperInvariant() + ".EFFECT",
+                effect
+            });
         }
     }
 
-    [HarmonyPatch(typeof(Database.Techs))]
-    [HarmonyPatch("Init")]
+    [HarmonyPatch(typeof(Techs), nameof(Techs.Init))]
     internal class DbInitializePatch
     {
-        // Token: 0x06000047 RID: 71 RVA: 0x00003480 File Offset: 0x00001680
         [HarmonyPostfix]
         public static void Postfix()
         {
-            Db.Get().Techs.Get("AdvancedPowerRegulation").unlockedItemIDs.Add("SuperHighWattageWire");
+            Tech tech = Db.Get().Techs.Get("AdvancedPowerRegulation");
+            if (!tech.unlockedItemIDs.Contains(SuperHighWattageWireConfig.Id))
+            {
+                tech.unlockedItemIDs.Add(SuperHighWattageWireConfig.Id);
+            }
         }
     }
 }
