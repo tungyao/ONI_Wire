@@ -48,7 +48,7 @@ if (-not $UpdateOld) {
     # 閸欐垶鏌婇悧鈺佹惂閿涙艾骞撻幒?publishedfileid閿涘team 娴兼艾鍨庨柊宥嗘煀 ID
     $VdfLines = $VdfLines | Where-Object { $_ -notmatch 'publishedfileid' }
 }
-$VdfText = ($VdfLines -join "`r`n").Replace('__CONTENT__', $ContentDir).Replace('__PREVIEW__', (Join-Path $ContentDir 'preview.png'))
+$VdfText = ($VdfLines -join "`r`n").Replace('__CONTENT__', $ContentDir.Replace('\', '\\')).Replace('__PREVIEW__', ((Join-Path $ContentDir 'preview.png').Replace('\', '\\')))
 [System.IO.File]::WriteAllText($VdfPath, $VdfText, (New-Object System.Text.UTF8Encoding $false))
 Write-Host "VDF written: $VdfPath"
 
