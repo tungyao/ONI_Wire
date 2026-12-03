@@ -4,3 +4,6 @@ obj/
 .vs/
 *.user
 dist/
+publish/content/
+publish/steamcmd/
+publish/workshop.vdf
